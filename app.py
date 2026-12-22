@@ -105,75 +105,114 @@ def show_flashcards_tab(client, count, language):
 
 
 # ---------- quiz tab ----------
+
 def show_quiz_tab(client, count, language):
     if st.session_state.quiz is None:
         if st.button("Generate quiz"):
             try:
                 with st.spinner("Creating quiz..."):
                     raw_questions = make_quiz(
-                        client, st.session_state.notes, count, language, st.session_state.log
+                        client,
+                        st.session_state.notes,
+                        count,
+                        language,
+                        st.session_state.log
                     )
+
                 good_questions, problems = validate_quiz(raw_questions)
+
                 st.session_state.quiz = good_questions
                 st.session_state.quiz_problems = problems
                 st.rerun()
+
             except Exception as error:
                 st.error(friendly_error(error))
                 return
+
         return
 
     if st.session_state.quiz_problems:
         st.warning(
-            f"{len(st.session_state.quiz_problems)} question(s) were dropped because they were invalid."
+            f"{len(st.session_state.quiz_problems)} question(s) "
+            "were dropped because they were invalid."
         )
 
     questions = st.session_state.quiz
+
     if not questions:
         st.info("No valid questions were generated. Please try again.")
         return
 
-    with st.form("quiz_form"):
-        for i, q in enumerate(questions):
-            st.markdown(f"**Q{i + 1}. {q['question']}**")
-            st.radio(
-                f"Q{i + 1}",
-                q["options"],
-                index=None,
-                key=f"q_{i}",
-                label_visibility="collapsed",
-                disabled=st.session_state.quiz_submitted,
-            )
+    # Display questions and save selections immediately.
+    # IMPORTANT: Radio buttons are outside the form.
+    for i, q in enumerate(questions):
+        st.markdown(f"**Q{i + 1}. {q['question']}**")
 
-        submitted = st.form_submit_button(
-            "Submit answers", disabled=st.session_state.quiz_submitted
+        st.radio(
+            f"Q{i + 1}",
+            options=q["options"],
+            index=None,
+            key=f"q_{i}",
+            label_visibility="collapsed",
+            disabled=st.session_state.quiz_submitted
         )
-        if submitted:
-            st.session_state.quiz_submitted = True
-            st.rerun()
 
+    # Submit answers
+    if st.button(
+        "Submit answers",
+        disabled=st.session_state.quiz_submitted
+    ):
+        st.session_state.quiz_submitted = True
+        st.rerun()
+
+    # Calculate and display results
     if st.session_state.quiz_submitted:
-        answers = [st.session_state.get(f"q_{i}") for i in range(len(questions))]
+
+        answers = [
+            st.session_state.get(f"q_{i}")
+            for i in range(len(questions))
+        ]
+
         score, results = grade_quiz(questions, answers)
+
         total = len(questions)
-        pct = round((score / total) * 100) if total else 0
+        percentage = round((score / total) * 100) if total else 0
 
-        st.metric("Score", f"{score} / {total} · {pct}%")
+        st.metric(
+            "Score",
+            f"{score} / {total} · {percentage}%"
+        )
 
-        for i, (q, res) in enumerate(zip(questions, results), start=1):
+        for i, (q, res) in enumerate(
+            zip(questions, results), start=1
+        ):
             if res["is_correct"]:
-                st.success(f"Q{i}: Correct — {res['correct']}\n\n{q['explanation']}")
+                st.success(
+                    f"Q{i}: Correct — {res['correct']}\n\n"
+                    f"{q['explanation']}"
+                )
             else:
-                chosen_text = res["chosen"] if res["chosen"] is not None else "Skipped"
-                st.error(
-                    f"Q{i}: Wrong (You chose: {chosen_text}) — "
-                    f"Correct answer: {res['correct']}\n\n{q['explanation']}"
+                chosen = (
+                    res["chosen"]
+                    if res["chosen"] is not None
+                    else "Skipped"
                 )
 
+                st.error(
+                    f"Q{i}: Wrong (You chose: {chosen}) — "
+                    f"Correct answer: {res['correct']}\n\n"
+                    f"{q['explanation']}"
+                )
+
+        # Retake quiz
         if st.button("Retake quiz"):
             st.session_state.quiz_submitted = False
+
             for i in range(len(questions)):
                 st.session_state.pop(f"q_{i}", None)
+
             st.rerun()
+
 
 
 # ---------- usage tab ----------

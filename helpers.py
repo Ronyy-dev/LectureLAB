@@ -35,22 +35,41 @@ def validate_quiz(questions):
     return good_questions, problems
 
 
+
 def grade_quiz(questions, answers):
     score = 0
     results = []
 
     for question, chosen in zip(questions, answers):
-        correct = question["options"][question["correct_index"]]
-        is_correct = chosen == correct
+
+        correct = question["options"][
+            question["correct_index"]
+        ]
+
+        chosen_text = (
+            str(chosen).strip()
+            if chosen is not None
+            else None
+        )
+
+        correct_text = str(correct).strip()
+
+        is_correct = (
+            chosen_text is not None
+            and chosen_text == correct_text
+        )
+
         if is_correct:
             score += 1
+
         results.append({
-            "chosen": chosen,
-            "correct": correct,
-            "is_correct": is_correct,
+            "chosen": chosen_text,
+            "correct": correct_text,
+            "is_correct": is_correct
         })
 
     return score, results
+
 
 
 def friendly_error(error):
